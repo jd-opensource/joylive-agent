@@ -18,58 +18,65 @@ package com.jd.live.agent.implement.flowcontrol.circuitbreak.resilience4j;
 import com.jd.live.agent.core.extension.annotation.Extension;
 import com.jd.live.agent.core.inject.annotation.Inject;
 import com.jd.live.agent.core.inject.annotation.Injectable;
-import com.jd.live.agent.core.util.URI;
 import com.jd.live.agent.governance.config.GovernanceConfig;
 import com.jd.live.agent.governance.config.ServiceConfig;
-import com.jd.live.agent.governance.invoke.circuitbreak.AbstractCircuitBreakerFactory;
 import com.jd.live.agent.governance.invoke.circuitbreak.CircuitBreaker;
+import com.jd.live.agent.governance.invoke.circuitbreak.CircuitBreakerFactory;
+import com.jd.live.agent.governance.invoke.circuitbreak.CircuitBreakerStateListener;
 import com.jd.live.agent.governance.policy.service.circuitbreak.CircuitBreakPolicy;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.SlidingWindowType;
-import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine;
 
+import java.time.Clock;
 import java.time.Duration;
 
 import static com.jd.live.agent.governance.policy.service.circuitbreak.CircuitBreakPolicy.SLIDING_WINDOW_COUNT;
 
 /**
- * Resilience4jCircuitBreakerFactory
+ * Stateless Resilience4j implementation of {@link CircuitBreakerFactory}.
+ * Creates independent circuit breaker instances without a shared static registry.
  *
  * @since 1.1.0
  */
 @Injectable
 @Extension(value = "Resilience4j")
-public class Resilience4jCircuitBreakerFactory extends AbstractCircuitBreakerFactory {
+public class Resilience4jCircuitBreakerFactory implements CircuitBreakerFactory {
 
     @Inject(GovernanceConfig.COMPONENT_GOVERNANCE_CONFIG)
     private GovernanceConfig governanceConfig;
 
-    private static final CircuitBreakerRegistry REGISTRY = CircuitBreakerRegistry.ofDefaults();
+    private final Clock clock;
 
-    @Override
-    public CircuitBreaker create(CircuitBreakPolicy policy, URI uri) {
-        CircuitBreakerConfig config = getBuilder(policy).build();
-        String name = uri.toString();
-        REGISTRY.remove(name);
-        io.github.resilience4j.circuitbreaker.CircuitBreaker cb = REGISTRY.circuitBreaker(name, config);
-        if (policy.isForceOpen()) {
-            cb.transitionToForcedOpenState();
-        }
-        return new Resilience4jCircuitBreaker(policy, uri, cb);
+    private final Boolean autoHalfOpenOverride;
+
+    public Resilience4jCircuitBreakerFactory() {
+        this(null, null);
     }
 
-    /**
-     * Creates and configures a {@link CircuitBreakerConfig.Builder} based on the provided {@link CircuitBreakPolicy}.
-     *
-     * @param policy The {@link CircuitBreakPolicy} containing the configuration parameters.
-     * @return A configured {@link CircuitBreakerConfig.Builder}.
-     */
-    private CircuitBreakerConfig.Builder getBuilder(CircuitBreakPolicy policy) {
-        ServiceConfig serviceConfig = governanceConfig.getServiceConfig();
-        com.jd.live.agent.governance.config.CircuitBreakerConfig config = serviceConfig.getCircuitBreaker();
+    public Resilience4jCircuitBreakerFactory(Clock clock, Boolean autoHalfOpenOverride) {
+        this.clock = clock;
+        this.autoHalfOpenOverride = autoHalfOpenOverride;
+    }
 
-        CircuitBreakerConfig.Builder result = CircuitBreakerConfig.custom()
-                .slidingWindowType(SLIDING_WINDOW_COUNT.equals(policy.getSlidingWindowType()) ? SlidingWindowType.COUNT_BASED : SlidingWindowType.TIME_BASED)
+    @Override
+    public CircuitBreaker create(CircuitBreakPolicy policy, String name, CircuitBreakerStateListener listener) {
+        CircuitBreakerConfig config = buildConfig(policy);
+        io.github.resilience4j.circuitbreaker.CircuitBreaker delegate = clock == null
+                ? io.github.resilience4j.circuitbreaker.CircuitBreaker.of(name, config)
+                : new CircuitBreakerStateMachine(name, config, clock);
+        Resilience4jCircuitBreaker adapter = new Resilience4jCircuitBreaker(delegate, listener);
+        if (policy.isForceOpen()) {
+            delegate.transitionToForcedOpenState();
+        }
+        return adapter;
+    }
+
+    private CircuitBreakerConfig buildConfig(CircuitBreakPolicy policy) {
+        CircuitBreakerConfig.Builder builder = CircuitBreakerConfig.custom()
+                .slidingWindowType(SLIDING_WINDOW_COUNT.equals(policy.getSlidingWindowType())
+                        ? SlidingWindowType.COUNT_BASED
+                        : SlidingWindowType.TIME_BASED)
                 .slidingWindowSize(policy.getSlidingWindowSize())
                 .minimumNumberOfCalls(policy.getMinCallsThreshold())
                 .failureRateThreshold(policy.getFailureRateThreshold())
@@ -79,12 +86,22 @@ public class Resilience4jCircuitBreakerFactory extends AbstractCircuitBreakerFac
                 .permittedNumberOfCallsInHalfOpenState(policy.getAllowedCallsInHalfOpenState())
                 .recordException(e -> true);
         if (policy.getMaxWaitDurationInHalfOpenState() > 0) {
-            result.maxWaitDurationInHalfOpenState(Duration.ofMillis(policy.getMaxWaitDurationInHalfOpenState()));
+            builder.maxWaitDurationInHalfOpenState(Duration.ofMillis(policy.getMaxWaitDurationInHalfOpenState()));
         }
-        if (config != null && config.isAutoHalfOpenEnabled()) {
-            result.automaticTransitionFromOpenToHalfOpenEnabled(true);
+        if (isAutoHalfOpenEnabled()) {
+            builder.automaticTransitionFromOpenToHalfOpenEnabled(true);
         }
-        return result;
+        return builder.build();
+    }
+
+    private boolean isAutoHalfOpenEnabled() {
+        if (autoHalfOpenOverride != null) {
+            return autoHalfOpenOverride;
+        }
+        ServiceConfig serviceConfig = governanceConfig == null ? null : governanceConfig.getServiceConfig();
+        com.jd.live.agent.governance.config.CircuitBreakerConfig config =
+                serviceConfig == null ? null : serviceConfig.getCircuitBreaker();
+        return config != null && config.isAutoHalfOpenEnabled();
     }
 
 }

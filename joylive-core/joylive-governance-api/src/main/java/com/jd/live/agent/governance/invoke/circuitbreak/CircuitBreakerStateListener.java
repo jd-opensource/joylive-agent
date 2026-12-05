@@ -16,23 +16,19 @@
 package com.jd.live.agent.governance.invoke.circuitbreak;
 
 /**
- * CircuitBreakerStateListener
+ * Callback notified when a {@link CircuitBreaker} transitions between states.
  *
  * @since 1.1.0
  */
+@FunctionalInterface
 public interface CircuitBreakerStateListener {
 
     /**
-     * <p>Observer method triggered when circuit breaker state changed. The transformation could be:</p>
-     * <ul>
-     * <li>From {@code CLOSED} to {@code OPEN} (with the triggered metric)</li>
-     * <li>From {@code OPEN} to {@code HALF_OPEN}</li>
-     * <li>From {@code OPEN} to {@code CLOSED}</li>
-     * <li>From {@code HALF_OPEN} to {@code OPEN} (with the triggered metric)</li>
-     * </ul>
+     * Called when the circuit breaker transitions from one state to another.
      *
-     * @param event state change event
+     * @param from the previous state
+     * @param to   the new state
      */
-    void onStateChange(CircuitBreakerStateEvent event);
+    void onTransition(CircuitBreakerState from, CircuitBreakerState to);
 
 }

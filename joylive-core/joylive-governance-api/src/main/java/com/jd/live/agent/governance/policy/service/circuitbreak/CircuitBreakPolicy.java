@@ -25,9 +25,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * CircuitBreakPolicy
@@ -202,11 +200,6 @@ public class CircuitBreakPolicy extends PolicyId
 
     private transient RecoverRatio recoverRatio;
 
-    /**
-     * Map of temporarily blocked endpoints
-     */
-    private transient Map<String, CircuitBreakInspector> inspectors = new ConcurrentHashMap<>();
-
     public CircuitBreakPolicy() {
     }
 
@@ -371,102 +364,22 @@ public class CircuitBreakPolicy extends PolicyId
     }
 
     /**
-     * Determines whether the system should be in protect mode based on the number of instances and the configured outlier ratio.
-     *
-     * @param instances The number of instances to evaluate.
-     * @return {@code true} if protect mode should be enabled, {@code false} otherwise.
-     */
-    public boolean isProtectMode(String endpointId, int instances) {
-        if (!getLevel().isProtectionSupported()) {
-            return false;
-        }
-        // the ratio is greater than zero.
-        double ratio = getOutlierMaxPercent();
-        // The number of instances cannot exceed the maximum limit.
-        int max = (int) Math.floor(instances * ratio / 100);
-        // If the endpoint is already quarantined (e.g. HALF_OPEN), we should not protect it
-        // from receiving its own errors; otherwise, it can never complete its probes.
-        if (endpointId != null && inspectors.containsKey(endpointId)) {
-            return false;
-        }
-        // The number of instances plus the current request
-        int count = inspectors.size() + 1;
-        return count > max;
-    }
-
-    /**
-     * Determines whether the system is currently in protect mode based on the number of already broken instances.
-     * Unlike {@link #isProtectMode(String,int)}, this method does not add +1 to the count because it assumes
-     * the current instance is already counted in the inspectors map (already broken).
-     *
-     * @param instances The total number of instances to evaluate.
-     * @return {@code true} if protect mode is currently active, {@code false} otherwise.
-     */
-    public boolean isProtected(int instances) {
-        if (!getLevel().isProtectionSupported()) {
-            return false;
-        }
-        double ratio = getOutlierMaxPercent();
-        int max = (int) Math.floor(instances * ratio / 100);
-        return inspectors.size() > max;
-    }
-
-    /**
-     * Retrieves the circuit break inspector by its ID.
-     *
-     * @param id the identifier of the circuit break inspector
-     * @return the circuit break inspector, or null if not found or ID is null
-     */
-    public CircuitBreakInspector getInspector(String id) {
-        return id == null ? null : inspectors.get(id);
-    }
-
-    /**
-     * Adds a new inspector with the specified ID and state to the circuit breaker.
-     *
-     * @param id        the unique identifier of the inspector
-     * @param inspector the circuit breaker inspector
-     */
-    public void addInspector(String id, CircuitBreakInspector inspector) {
-        if (id != null && inspector != null) {
-            inspectors.put(id, inspector);
-        }
-    }
-
-    /**
-     * Removes the specified inspector if it exists.
-     *
-     * @param id        the ID of the inspector to be removed
-     * @param inspector the circuit breaker inspector to be removed
-     */
-    public void removeInspector(String id, CircuitBreakInspector inspector) {
-        if (id != null) {
-            inspectors.computeIfPresent(id, (k, v) -> v == inspector ? null : v);
-        }
-    }
-
-    /**
-     * Exchanges the current policy of the circuit breaker with the specified policy
-     * if the new policy is not null, not the same as the current policy, and has the same version.
-     *
-     * @param policy the new policy to be set for the circuit breaker
-     */
-    public void exchange(CircuitBreakPolicy policy) {
-        if (inspectors != policy.inspectors) {
-            inspectors = policy.inspectors;
-        }
-    }
-
-    /**
      * Calculates the recovery ratio for a given duration.
      *
      * @param duration The duration in milliseconds for which the recovery ratio is calculated.
-     * @return The recovery ratio as a double value if the internal RecoverRatio instance is not null
-     * and the duration is less than the recovery period. Returns {@code null} if the internal
-     * RecoverRatio instance is null or if the duration is greater than or equal to the recovery period.
+     * @return The recovery ratio as a double value if recovery is enabled and the duration is within
+     * the recovery period, or {@code null} otherwise.
      */
     public Double getRecoveryRatio(long duration) {
-        return recoverRatio == null ? null : recoverRatio.getRatio(duration);
+        if (!isRecoveryEnabled()) {
+            return null;
+        }
+        RecoverRatio ratio = recoverRatio;
+        if (ratio == null) {
+            ratio = new RecoverRatio(getRecoveryDuration(), getRecoveryPhase());
+            recoverRatio = ratio;
+        }
+        return ratio.getRatio(duration);
     }
 
     public void cache() {

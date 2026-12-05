@@ -15,61 +15,56 @@
  */
 package com.jd.live.agent.governance.invoke.circuitbreak;
 
-import com.jd.live.agent.core.util.URI;
-import com.jd.live.agent.governance.invoke.permission.Licensee;
-import com.jd.live.agent.governance.policy.service.circuitbreak.CircuitBreakInspector;
-import com.jd.live.agent.governance.policy.service.circuitbreak.CircuitBreakPolicy;
-
 /**
- * CircuitBreaker interface defines the contract for a circuit breaker implementation.
+ * Narrow sliding-window state machine contract for a single circuit breaker resource.
+ * <p>
+ * Higher-level governance concerns (quarantine tracking, protection mode, recovery ramps,
+ * multi-breaker rollback, pooling, and recycling) live in {@link CircuitBreakerCoordinator}.
  *
  * @since 1.1.0
  */
-public interface CircuitBreaker extends Licensee<CircuitBreakPolicy>, CircuitBreakInspector {
+public interface CircuitBreaker extends AutoCloseable {
 
     /**
-     * Attempts to acquire a permit from the circuit breaker based on the number of instances.
-     * The behavior of this method is determined by the underlying circuit breaker policy.
+     * Attempts to acquire permission for a single call.
      *
-     * @param instances The number of instances to evaluate for permit acquisition.
-     * @return {@code true} if a permit is successfully acquired, {@code false} otherwise.
+     * @return {@code true} if permission was granted, {@code false} otherwise
      */
-    boolean acquireWhen(int instances);
+    boolean tryAcquire();
 
     /**
-     * Releases the acquired permit.
+     * Releases a previously acquired permission without recording an outcome.
      */
-    default void release() {
-        // do nothing
-    }
+    void release();
 
     /**
-     * Records a failed call. This method should be invoked when a call fails.
+     * Records a successful call duration.
      *
-     * @param durationInMs The elapsed time duration of the call in milliseconds.
-     * @param instances    The number of instances to evaluate for permit acquisition.
-     * @param throwable    The throwable that represents the failure.
-     */
-    void onError(long durationInMs, int instances, Throwable throwable);
-
-    /**
-     * Records a successful call. This method should be invoked when a call is successful.
-     *
-     * @param durationInMs The elapsed time duration of the call in milliseconds.
+     * @param durationInMs elapsed call duration in milliseconds
      */
     void onSuccess(long durationInMs);
 
     /**
-     * Registers a listener to watch for state change events.
+     * Records a failed call duration and cause.
      *
-     * @param listener The state change listener to register.
+     * @param durationInMs elapsed call duration in milliseconds
+     * @param throwable    the error that caused the failure
      */
-    void addListener(CircuitBreakerStateListener listener);
+    void onError(long durationInMs, Throwable throwable);
 
     /**
-     * Obtains the URI related to the circuit breaker.
+     * Returns the current state of the underlying state machine.
      *
-     * @return the URI (Uniform Resource Identifier) associated with the circuit breaker.
+     * @return the current {@link CircuitBreakerState}
      */
-    URI getUri();
+    CircuitBreakerState getState();
+
+    /**
+     * Closes the engine and releases any internal resources (such as auto-half-open timers).
+     */
+    @Override
+    default void close() {
+        // no-op by default
+    }
+
 }

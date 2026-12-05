@@ -50,7 +50,7 @@
 
 2. [joylive-dashboard](https://github.com/jd-opensource/joylive-dashboard) - `joylive-agent`的运维操作控制台。
 
-3. [joylive-control-plane](https://github.com/jd-opensource/joylive-control-plane) - 服务于joylive-agent的微服务治理策略下发控制面。
+3. [joylive-control-plane](https://github.com/jd-opensource/joylive-control-plane) - 服务于`joylive-agent`的微服务治理策略下发控制面。
 
 ## 如何使用
 

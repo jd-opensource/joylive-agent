@@ -18,6 +18,7 @@ package com.jd.live.agent.governance.util;
 import com.jd.live.agent.bootstrap.logger.Logger;
 import com.jd.live.agent.bootstrap.logger.LoggerFactory;
 import com.jd.live.agent.governance.exception.ErrorCause;
+import com.jd.live.agent.governance.exception.ErrorName;
 import com.jd.live.agent.governance.exception.ErrorPolicy;
 import com.jd.live.agent.governance.exception.ErrorPredicate;
 import com.jd.live.agent.governance.policy.service.exception.ErrorParser;
@@ -52,6 +53,24 @@ public class Predicates {
                                   ServiceResponse response,
                                   ErrorPredicate predicate,
                                   Function<String, ErrorParser> factory) {
+        return isError(policy, request == null ? null : request.getErrorFunction(), response, predicate, factory);
+    }
+
+    /**
+     * Checks if the given ServiceResponse matches the specified ErrorPolicy.
+     *
+     * @param policy        the ErrorPolicy to check against
+     * @param errorFunction optional function extracting error names from throwables
+     * @param response      the ServiceResponse to check
+     * @param predicate     the ErrorPredicate to use for error cause matching
+     * @param factory       the Function to use for parsing error codes
+     * @return true if the ServiceResponse matches the ErrorPolicy, false otherwise
+     */
+    public static boolean isError(ErrorPolicy policy,
+                                  Function<Throwable, ErrorName> errorFunction,
+                                  ServiceResponse response,
+                                  ErrorPredicate predicate,
+                                  Function<String, ErrorParser> factory) {
         // parse code
         ErrorParserPolicy errorPolicy = policy.getCodePolicy();
         boolean codeEnabled = isValid(errorPolicy) && response.match(errorPolicy);
@@ -70,7 +89,7 @@ public class Predicates {
                 return true;
             }
         }
-        ErrorCause cause = cause(response.getError(), request.getErrorFunction(), predicate);
+        ErrorCause cause = cause(response.getError(), errorFunction, predicate);
         return cause != null && cause.match(policy, !codeEnabled, !messageEnabled);
     }
 

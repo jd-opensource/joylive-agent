@@ -16,13 +16,13 @@
 package com.jd.live.agent.governance.invoke.circuitbreak;
 
 import com.jd.live.agent.core.extension.annotation.Extensible;
-import com.jd.live.agent.core.util.URI;
 import com.jd.live.agent.governance.policy.service.circuitbreak.CircuitBreakPolicy;
 
 /**
- * A factory interface for creating instances of {@link CircuitBreaker}.
- * Implementations of this interface define how circuit breakers are
- * instantiated based on a provided {@link CircuitBreakPolicy}.
+ * Stateless SPI factory seam creating independent {@link CircuitBreaker} sliding-window engines.
+ * <p>
+ * Implementations must not hold global static registries or cross-instance caches; lifecycle
+ * management and recycling belong to {@link CircuitBreakerCoordinator}.
  *
  * @since 1.1.0
  */
@@ -30,13 +30,13 @@ import com.jd.live.agent.governance.policy.service.circuitbreak.CircuitBreakPoli
 public interface CircuitBreakerFactory {
 
     /**
-     * Retrieves a new instance of a {@link CircuitBreaker} based on the provided
-     * circuit breaker policy.
+     * Creates a new independent {@link CircuitBreaker} engine for the given policy and resource name.
      *
-     * @param policy the policy that defines the circuit breaker rules.
-     * @param uri    the uri of the circuit breaker.
-     * @return a new instance of a circuit breaker configured according to the policy.
+     * @param policy   the immutable circuit break policy configuration
+     * @param name     the unique resource identifier
+     * @param listener callback notified on state transitions (registered before any initial force-open transition)
+     * @return a newly created {@link CircuitBreaker} engine
      */
-    CircuitBreaker get(CircuitBreakPolicy policy, URI uri);
+    CircuitBreaker create(CircuitBreakPolicy policy, String name, CircuitBreakerStateListener listener);
 
 }

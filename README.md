@@ -54,7 +54,7 @@ thereby enhancing business stability and disaster recovery capabilities.
 
 2. [joylive-dashboard](https://github.com/jd-opensource/joylive-dashboard) - A component for operation and maintenance console of `joylive-agent`.
 
-3. [joylive-control-plane](https://github.com/jd-opensource/joylive-control-plane) - A microservice governance policy for joylive-agent to distribute control surface.
+3. [joylive-control-plane](https://github.com/jd-opensource/joylive-control-plane) - A microservice governance policy for `joylive-agent` to distribute control surface.
 
 ## How to use
 
