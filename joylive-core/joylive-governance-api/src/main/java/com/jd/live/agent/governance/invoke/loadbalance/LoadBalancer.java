@@ -61,6 +61,7 @@ public interface LoadBalancer {
      * Elects a candidate endpoint from the list based on the invocation context and the specified load balancing policy.
      * The method selects an endpoint according to the rules defined by the provided policy and the current invocation.
      * If the list of endpoints is empty or null, this method returns {@code null}.
+     * Weighted strategies use {@link Invocation#reweight(Endpoint)} to include invocation-specific recovery ratios.
      *
      * @param <T>        The type of the endpoint, which must extend {@link Endpoint}.
      * @param endpoints  The list of endpoints to elect from.

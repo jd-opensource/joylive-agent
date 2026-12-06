@@ -69,7 +69,7 @@ public class LeastActiveLoadBalancer extends AbstractLoadBalancer {
             endpoint = endpoints.get(i);
             counter = endpoint.getCounter(serviceCounter, uri, accessTime);
             active = counter.getActive();
-            weight = endpoint.reweight(request);
+            weight = invocation.reweight(endpoint);
             candidates[i] = new Candidate<>(endpoint, i, counter, weight);
             if (active < leastActive) {
                 leastActive = active;

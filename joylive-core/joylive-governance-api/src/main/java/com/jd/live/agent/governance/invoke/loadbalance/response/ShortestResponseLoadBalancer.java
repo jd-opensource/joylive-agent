@@ -70,7 +70,7 @@ public class ShortestResponseLoadBalancer extends AbstractLoadBalancer {
             counter = endpoint.getCounter(serviceCounter, uri, accessTime);
 
             estimateResponse = counter.getSnapshot().getEstimateResponse();
-            weight = endpoint.reweight(request);
+            weight = invocation.reweight(endpoint);
             candidates[i] = new Candidate<>(endpoint, i, counter, weight);
             // Same as LeastActiveLoadBalance
             if (estimateResponse < shortestResponse) {

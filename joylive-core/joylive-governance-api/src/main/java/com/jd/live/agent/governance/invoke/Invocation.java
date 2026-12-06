@@ -23,6 +23,7 @@ import com.jd.live.agent.core.util.matcher.Matcher;
 import com.jd.live.agent.governance.event.TrafficEvent;
 import com.jd.live.agent.governance.event.TrafficEvent.ActionType;
 import com.jd.live.agent.governance.event.TrafficEvent.RejectType;
+import com.jd.live.agent.governance.instance.Endpoint;
 import com.jd.live.agent.governance.invoke.matcher.TagMatcher;
 import com.jd.live.agent.governance.invoke.metadata.LaneMetadata;
 import com.jd.live.agent.governance.invoke.metadata.LiveMetadata;
@@ -153,6 +154,16 @@ public abstract class Invocation<T extends ServiceRequest> implements Matcher<Ta
 
     public Random getRandom() {
         return request.getRandom();
+    }
+
+    /**
+     * Returns the endpoint weight for load balancing in this invocation.
+     *
+     * @param endpoint the candidate endpoint
+     * @return the effective weight for this invocation
+     */
+    public int reweight(Endpoint endpoint) {
+        return endpoint.reweight(getRequest());
     }
 
     /**

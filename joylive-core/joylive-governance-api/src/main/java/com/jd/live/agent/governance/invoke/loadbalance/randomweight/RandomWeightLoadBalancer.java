@@ -22,7 +22,6 @@ import com.jd.live.agent.governance.invoke.loadbalance.AbstractLoadBalancer;
 import com.jd.live.agent.governance.invoke.loadbalance.Candidate;
 import com.jd.live.agent.governance.invoke.loadbalance.LoadBalancer;
 import com.jd.live.agent.governance.policy.service.loadbalance.LoadBalancePolicy;
-import com.jd.live.agent.governance.request.ServiceRequest;
 
 import java.util.List;
 
@@ -49,9 +48,8 @@ public class RandomWeightLoadBalancer extends AbstractLoadBalancer {
 
     @Override
     protected <T extends Endpoint> Candidate<T> doElect(List<T> endpoints, LoadBalancePolicy policy, Invocation<?> invocation) {
-        ServiceRequest request = invocation.getRequest();
         // Use the RandomWeight utility to select an endpoint based on the weights.
-        return RandomWeight.elect(endpoints, e -> e.reweight(request), invocation.getRandom());
+        return RandomWeight.elect(endpoints, invocation::reweight, invocation.getRandom());
     }
 }
 

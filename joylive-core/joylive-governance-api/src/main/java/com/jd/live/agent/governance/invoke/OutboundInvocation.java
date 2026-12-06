@@ -21,6 +21,7 @@ import com.jd.live.agent.governance.event.TrafficEvent.ComponentType;
 import com.jd.live.agent.governance.event.TrafficEvent.Direction;
 import com.jd.live.agent.governance.event.TrafficEvent.RejectType;
 import com.jd.live.agent.governance.instance.Endpoint;
+import com.jd.live.agent.governance.invoke.circuitbreak.CircuitBreakSession;
 import com.jd.live.agent.governance.invoke.metadata.parser.LiveMetadataParser.OutboundLiveMetadataParser;
 import com.jd.live.agent.governance.invoke.metadata.parser.LiveMetadataParser.RpcOutboundLiveMetadataParser;
 import com.jd.live.agent.governance.invoke.metadata.parser.MetadataParser.LiveParser;
@@ -59,6 +60,11 @@ public abstract class OutboundInvocation<T extends OutboundRequest> extends Invo
      * The target route for this outbound invocation.
      */
     private RouteTarget routeTarget;
+
+    /**
+     * The circuit break session carrying endpoint recovery ratios for this routing attempt.
+     */
+    private CircuitBreakSession endpointAdjustmentSession;
 
     /**
      * Constructs an OutboundInvocation with a request and invocation context.
@@ -101,6 +107,17 @@ public abstract class OutboundInvocation<T extends OutboundRequest> extends Invo
     public void resetOnRetry() {
         listeners = null;
         routeTarget = null;
+        endpointAdjustmentSession = null;
+    }
+
+    @Override
+    public int reweight(Endpoint endpoint) {
+        int weight = super.reweight(endpoint);
+        if (weight <= 0 || endpointAdjustmentSession == null) {
+            return weight;
+        }
+        Double ratio = endpointAdjustmentSession.getRecoveryRatio(endpoint.getId());
+        return ratio == null ? weight : Math.max(1, (int) (weight * ratio));
     }
 
     /**

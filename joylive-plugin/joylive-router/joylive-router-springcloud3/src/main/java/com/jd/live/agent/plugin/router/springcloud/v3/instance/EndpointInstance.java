@@ -15,178 +15,27 @@
  */
 package com.jd.live.agent.plugin.router.springcloud.v3.instance;
 
-import com.jd.live.agent.governance.instance.EndpointState;
+import com.jd.live.agent.governance.registry.DelegatingServiceEndpoint;
 import com.jd.live.agent.governance.registry.ServiceEndpoint;
-import com.jd.live.agent.governance.request.ServiceRequest;
 import org.springframework.cloud.client.ServiceInstance;
 
-import java.net.URI;
-import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.Function;
-
 /**
- * A private static inner class that implements the {@link ServiceInstance} interface.
- * This class represents a specific instance of a service endpoint, providing functionality
- * to manage and interact with the instance. It is designed to be used internally within
- * its enclosing class.
+ * Thin Spring Cloud {@link ServiceInstance} adapter backed by {@link DelegatingServiceEndpoint}.
  */
-public class EndpointInstance implements ServiceEndpoint, ServiceInstance {
-
-    private final ServiceEndpoint endpoint;
+public class EndpointInstance extends DelegatingServiceEndpoint implements ServiceInstance {
 
     public EndpointInstance(ServiceEndpoint endpoint) {
-        this.endpoint = endpoint;
-    }
-
-    @Override
-    public String getId() {
-        return endpoint.getId();
+        super(endpoint);
     }
 
     @Override
     public String getInstanceId() {
-        return endpoint.getId();
+        return delegate.getId();
     }
 
     @Override
     public String getServiceId() {
-        return endpoint.getService();
-    }
-
-    @Override
-    public String getService() {
-        return endpoint.getService();
-    }
-
-    @Override
-    public String getScheme() {
-        return endpoint.getScheme();
-    }
-
-    @Override
-    public boolean isSecure() {
-        return endpoint.isSecure();
-    }
-
-    @Override
-    public String getHost() {
-        return endpoint.getHost();
-    }
-
-    @Override
-    public int getPort() {
-        return endpoint.getPort();
-    }
-
-    @Override
-    public URI getUri() {
-        return endpoint.getUri();
-    }
-
-    @Override
-    public Map<String, String> getMetadata() {
-        return endpoint.getMetadata();
-    }
-
-    @Override
-    public Double getWeightRatio() {
-        return endpoint.getWeightRatio();
-    }
-
-    @Override
-    public void setWeightRatio(Double weightRatio) {
-        endpoint.setWeightRatio(weightRatio);
-    }
-
-    @Override
-    public Integer getWeight(ServiceRequest request) {
-        return endpoint.getWeight(request);
-    }
-
-    @Override
-    public int reweight(ServiceRequest request) {
-        return endpoint.reweight(request);
-    }
-
-    @Override
-    public String getLiveSpaceId() {
-        return endpoint.getLiveSpaceId();
-    }
-
-    @Override
-    public String getUnit() {
-        return endpoint.getUnit();
-    }
-
-    @Override
-    public String getCell() {
-        return endpoint.getCell();
-    }
-
-    @Override
-    public String getCloud() {
-        return endpoint.getCloud();
-    }
-
-    @Override
-    public String getRegion() {
-        return endpoint.getRegion();
-    }
-
-    @Override
-    public String getZone() {
-        return endpoint.getZone();
-    }
-
-    @Override
-    public String getLaneSpaceId() {
-        return endpoint.getLaneSpaceId();
-    }
-
-    @Override
-    public String getLane() {
-        return endpoint.getLane();
-    }
-
-    @Override
-    public String getGroup() {
-        return endpoint.getGroup();
-    }
-
-    @Override
-    public EndpointState getState() {
-        return endpoint.getState();
-    }
-
-    @Override
-    public <T> T getAttribute(String key) {
-        return endpoint.getAttribute(key);
-    }
-
-    @Override
-    public <T> T getAttributeIfAbsent(String key, Function<String, T> function) {
-        return endpoint.getAttributeIfAbsent(key, function);
-    }
-
-    @Override
-    public void setAttribute(String key, Object value) {
-        endpoint.setAttribute(key, value);
-    }
-
-    @Override
-    public <T> T removeAttribute(String key) {
-        return endpoint.removeAttribute(key);
-    }
-
-    @Override
-    public boolean hasAttribute(String key) {
-        return endpoint.hasAttribute(key);
-    }
-
-    @Override
-    public void attributes(BiConsumer<String, Object> consumer) {
-        endpoint.attributes(consumer);
+        return delegate.getService();
     }
 
     /**

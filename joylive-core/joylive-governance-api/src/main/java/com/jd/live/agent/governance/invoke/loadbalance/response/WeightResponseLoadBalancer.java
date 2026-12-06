@@ -67,7 +67,7 @@ public class WeightResponseLoadBalancer extends AbstractLoadBalancer {
             endpoint = endpoints.get(i);
             counter = endpoint.getCounter(serviceCounter, uri, accessTime);
             snapshot = counter.getSnapshot();
-            candidate = new ReponseCandidate<>(endpoint, i, counter, snapshot, endpoint.reweight(request));
+            candidate = new ReponseCandidate<>(endpoint, i, counter, snapshot, invocation.reweight(endpoint));
             candidates[i] = candidate;
             if (snapshot.getSucceeded() > 0) {
                 success++;

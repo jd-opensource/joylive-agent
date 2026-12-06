@@ -167,16 +167,10 @@ public interface Endpoint extends Matcher<TagCondition>, Attributes {
      * @return the effective weight of the resource
      */
     static int getWeight(int weight, Long timestamp, Integer duration, long now) {
-        if (weight <= 0 || timestamp == null || timestamp <= 0 || duration == null || duration <= 0) {
+        if (weight <= 0 || timestamp == null || duration == null) {
             return weight;
         }
-        long span = now - timestamp;
-        if (span <= 0) {
-            return -1;
-        } else if (span < duration) {
-            return (int) (span / ((float) duration / weight));
-        }
-        return weight;
+        return EndpointWeight.warmup(weight, timestamp, duration, now);
     }
 
     /**
@@ -261,6 +255,15 @@ public interface Endpoint extends Matcher<TagCondition>, Attributes {
     }
 
     /**
+     * Gets the cluster associated with this endpoint.
+     *
+     * @return The cluster, or the default value if not specified.
+     */
+    default String getCluster() {
+        return getLabel(Constants.LABEL_CLUSTER, Constants.DEFAULT_VALUE);
+    }
+
+    /**
      * Gets the lane space ID associated with this endpoint.
      *
      * @return The lane space ID, or the default value if not specified.
@@ -272,10 +275,11 @@ public interface Endpoint extends Matcher<TagCondition>, Attributes {
     /**
      * Gets the lane space ID associated with this endpoint.
      *
+     * @param defaultValue The default value to return if the lane space ID is not specified.
      * @return The lane space ID, or the default value if not specified.
      */
     default String getLaneSpaceId(String defaultValue) {
-        return getLabel(Constants.LABEL_LANE_SPACE_ID, defaultValue);
+        return choose(getLaneSpaceId(), defaultValue);
     }
 
     /**
@@ -294,7 +298,7 @@ public interface Endpoint extends Matcher<TagCondition>, Attributes {
      * @return The lane, or the default value if not specified.
      */
     default String getLane(String defaultValue) {
-        return getLabel(Constants.LABEL_LANE, defaultValue);
+        return choose(getLane(), defaultValue);
     }
 
     /**
@@ -410,10 +414,10 @@ public interface Endpoint extends Matcher<TagCondition>, Attributes {
      * Determines if the region label matches the specified region.
      *
      * @param region The region to match.
-     * @return true if the unit matches, false otherwise.
+     * @return true if the region matches or is unset, false otherwise.
      */
     default boolean isRegion(String region) {
-        String labelRegion = getLabel(Constants.LABEL_REGION);
+        String labelRegion = getRegion();
         return isEmpty(labelRegion) || (region != null && !region.isEmpty() && region.equals(labelRegion));
     }
 
@@ -421,10 +425,10 @@ public interface Endpoint extends Matcher<TagCondition>, Attributes {
      * Determines if the zone label matches the specified zone.
      *
      * @param zone The zone to match.
-     * @return true if the unit matches, false otherwise.
+     * @return true if the zone matches or is unset, false otherwise.
      */
     default boolean isZone(String zone) {
-        String labelZone = getLabel(Constants.LABEL_ZONE);
+        String labelZone = getZone();
         return isEmpty(labelZone) || (zone != null && !zone.isEmpty() && zone.equals(labelZone));
     }
 
@@ -432,10 +436,10 @@ public interface Endpoint extends Matcher<TagCondition>, Attributes {
      * Determines if the cloud label matches the specified cloud.
      *
      * @param cloud The cloud to match.
-     * @return true if the unit matches, false otherwise.
+     * @return true if the cloud matches or is unset, false otherwise.
      */
     default boolean isCloud(String cloud) {
-        String labelCloud = getLabel(Constants.LABEL_CLOUD);
+        String labelCloud = getCloud();
         return isEmpty(labelCloud) || (cloud != null && !cloud.isEmpty() && cloud.equals(labelCloud));
     }
 
@@ -443,10 +447,10 @@ public interface Endpoint extends Matcher<TagCondition>, Attributes {
      * Determines if the cluster label matches the specified cluster.
      *
      * @param cluster The cluster to match.
-     * @return true if the unit matches, false otherwise.
+     * @return true if the cluster matches or is unset, false otherwise.
      */
     default boolean isCluster(String cluster) {
-        String labelCluster = getLabel(Constants.LABEL_CLUSTER);
+        String labelCluster = getCluster();
         return isEmpty(labelCluster) || (cluster != null && !cluster.isEmpty() && cluster.equals(labelCluster));
     }
 

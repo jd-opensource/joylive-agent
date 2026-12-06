@@ -96,6 +96,7 @@ public class CircuitBreakerFilter implements RouteFilter, ExtensionInitializer {
         ServiceMetadata metadata = invocation.getServiceMetadata();
         ServicePolicy servicePolicy = metadata.getServicePolicy();
         List<CircuitBreakPolicy> policies = servicePolicy == null ? null : servicePolicy.getCircuitBreakPolicies();
+        CircuitBreakSession endpointAdjustmentSession = null;
         if (policies != null && !policies.isEmpty()) {
             T request = invocation.getRequest();
             for (CircuitBreakPolicy policy : policies) {
@@ -111,20 +112,12 @@ public class CircuitBreakerFilter implements RouteFilter, ExtensionInitializer {
                 rejectOrDegrade(session.getRejectedPolicy(), invocation);
             }
             if (session.hasEndpointAdjustments()) {
-                target.filter(endpoint -> {
-                    String id = endpoint.getId();
-                    if (!session.isEndpointAllowed(id)) {
-                        return false;
-                    }
-                    Double ratio = session.getRecoveryRatio(id);
-                    if (ratio != null) {
-                        endpoint.setWeightRatio(ratio);
-                    }
-                    return true;
-                });
+                target.filter(endpoint -> session.isEndpointAllowed(endpoint.getId()));
+                endpointAdjustmentSession = session;
             }
             invocation.addListener(new SessionOutboundListener(session));
         }
+        invocation.setEndpointAdjustmentSession(endpointAdjustmentSession);
         chain.filter(invocation);
     }
 

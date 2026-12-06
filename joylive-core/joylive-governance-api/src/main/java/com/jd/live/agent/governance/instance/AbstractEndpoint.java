@@ -16,17 +16,17 @@
 package com.jd.live.agent.governance.instance;
 
 import com.jd.live.agent.bootstrap.util.AbstractAttributes;
-import com.jd.live.agent.core.util.cache.UnsafeLazyObject;
 import com.jd.live.agent.governance.request.ServiceRequest;
 
 import static com.jd.live.agent.core.util.StringUtils.emptyIfNull;
 
 /**
- * An abstract implementation of the {@link Endpoint} interface that provides caching for
- * various properties. This class uses {@link UnsafeLazyObject} to lazily cache the values
- * of the properties obtained from the {@link Endpoint} interface.
+ * Abstract base implementation of {@link Endpoint} providing unified lazy caching for
+ * topology labels, address, warmup parameters, base weight, and lock-free warmup reweighting.
  */
 public abstract class AbstractEndpoint extends AbstractAttributes implements Endpoint {
+
+    protected volatile String address;
 
     protected volatile String group;
 
@@ -36,6 +36,10 @@ public abstract class AbstractEndpoint extends AbstractAttributes implements End
 
     protected volatile String cell;
 
+    protected volatile String cloud;
+
+    protected volatile String cluster;
+
     protected volatile String laneSpaceId;
 
     protected volatile String lane;
@@ -44,16 +48,61 @@ public abstract class AbstractEndpoint extends AbstractAttributes implements End
 
     protected volatile String zone;
 
-    // adjusted weight
-    protected volatile Reweight reweight;
+    protected volatile Long timestamp;
 
-    protected Double weightRatio;
+    protected volatile Integer warmup;
+
+    protected volatile Integer weight;
+
+    protected volatile EndpointWeight endpointWeight;
+
+    protected volatile Double weightRatio;
 
     public AbstractEndpoint() {
     }
 
     public AbstractEndpoint(String group) {
         this.group = group;
+    }
+
+    @Override
+    public String getAddress() {
+        String result = address;
+        if (result == null) {
+            result = Endpoint.super.getAddress();
+            address = result;
+        }
+        return result;
+    }
+
+    @Override
+    public long getTimestamp() {
+        Long result = timestamp;
+        if (result == null) {
+            result = Endpoint.super.getTimestamp();
+            timestamp = result;
+        }
+        return result;
+    }
+
+    @Override
+    public int getWarmup() {
+        Integer result = warmup;
+        if (result == null) {
+            result = Endpoint.super.getWarmup();
+            warmup = result;
+        }
+        return result;
+    }
+
+    @Override
+    public Integer getWeight(ServiceRequest request) {
+        Integer result = weight;
+        if (result == null) {
+            result = Endpoint.super.getWeight(request);
+            weight = result;
+        }
+        return result;
     }
 
     @Override
@@ -82,6 +131,26 @@ public abstract class AbstractEndpoint extends AbstractAttributes implements End
         if (result == null) {
             result = emptyIfNull(Endpoint.super.getCell());
             cell = result;
+        }
+        return result;
+    }
+
+    @Override
+    public String getCloud() {
+        String result = cloud;
+        if (result == null) {
+            result = emptyIfNull(Endpoint.super.getCloud());
+            cloud = result;
+        }
+        return result;
+    }
+
+    @Override
+    public String getCluster() {
+        String result = cluster;
+        if (result == null) {
+            result = emptyIfNull(Endpoint.super.getCluster());
+            cluster = result;
         }
         return result;
     }
@@ -148,86 +217,24 @@ public abstract class AbstractEndpoint extends AbstractAttributes implements End
 
     @Override
     public int reweight(ServiceRequest request) {
-        Reweight result = reweight;
-        if (result == null) {
-            result = new Reweight(getWarmup(), getTimestamp(), getWeight(request));
-            reweight = result;
-        }
-        return result.getWeight(getWeightRatio(), System.currentTimeMillis());
+        return reweight(request, System.currentTimeMillis());
     }
 
     /**
-     * Weight calculator with warmup support and caching.
+     * Calculates the effective weight at an explicit timestamp, enabling deterministic testing.
+     *
+     * @param request the service request (used for per-method weight resolution when overridden)
+     * @param now     current timestamp in milliseconds
+     * @return effective non-negative weight
      */
-    private static class Reweight {
-
-        private final int warmup;
-
-        private final long timestamp;
-
-        private final int weight;
-
-        private volatile long lastTime;
-
-        private volatile int lastWeight;
-
-        Reweight(int warmup, long timestamp, int weight) {
-            this.warmup = warmup;
-            this.timestamp = timestamp;
-            this.weight = weight;
+    public int reweight(ServiceRequest request, long now) {
+        EndpointWeight calculator = endpointWeight;
+        if (calculator == null) {
+            calculator = new EndpointWeight(getWarmup(), getTimestamp());
+            endpointWeight = calculator;
         }
-
-        /**
-         * Calculates effective weight with ratio applied and caching.
-         *
-         * @param ratio weight ratio multiplier
-         * @param now   current timestamp
-         * @return effective weight value
-         */
-        public int getWeight(final Double ratio, final long now) {
-            if (weight <= 0) {
-                return 0;
-            }
-            // first read time, then weight
-            long cacheTime = lastTime;
-            int cacheWeight = lastWeight;
-            if (now - cacheTime < 50) {
-                // cache 50ms
-                return cacheWeight;
-            }
-            int value = getWeight(weight, timestamp, warmup, now);
-            if (ratio != null) {
-                value = (int) (value * ratio);
-            }
-            value = value < 0 ? 0 : Math.max(1, value);
-            cacheWeight = value;
-            // first set weight, then time
-            lastWeight = cacheWeight;
-            lastTime = now;
-            return cacheWeight;
-        }
-
-        /**
-         * Calculates weight based on warmup progression.
-         *
-         * @param weight    initial weight
-         * @param timestamp start time
-         * @param duration  warmup duration
-         * @param now       current time
-         * @return calculated weight
-         */
-        private int getWeight(int weight, long timestamp, int duration, long now) {
-            if (timestamp <= 0 || duration <= 0) {
-                return weight;
-            }
-            long span = now - timestamp;
-            if (span <= 0) {
-                return -1;
-            } else if (span < duration) {
-                return (int) (span / ((float) duration / weight));
-            }
-            return weight;
-        }
-
+        Integer base = getWeight(request);
+        return calculator.compute(base == null ? DEFAULT_WEIGHT : base, getWeightRatio(), now);
     }
+
 }
